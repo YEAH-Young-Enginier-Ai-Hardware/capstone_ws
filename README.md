@@ -13,6 +13,12 @@ Unitree Go2가 현장 지도를 따라 주행하면서 작업자의 낙상과 �
 | 주행·로봇 통합 담당 · [yeah_go2](src/yeah_go2) | Go2와 Ouster LiDAR·IMU 연동, RKO-LIO 위치 추정, Nav2 경유점 주행, 낙상 이벤트에 따른 주행 전환 |
 | 비전·안전 감지 담당 · [yeah_vision](src/yeah_vision) | RealSense와 YOLO 연동, 작업자 낙상·안전모 미착용 판정, 이벤트 이미지와 음성 경고, 웹 관제용 데이터 연동 |
 
+### 박기업 · [@prich0707](https://github.com/prich0707)
+
+- **비전 환경 구성 및 검증** · Jetson에서 RealSense RGB-D 영상과 YOLO를 연동하고, ROS 2 토픽과 RViz에서 사람 검출 및 자세 추정 출력을 확인했습니다.
+- **낙상·안전모 감지 연동** · 낙상 상태와 사람의 3D 위치 출력, 안전모 감지 결과의 관제 전달을 점검했습니다. [낙상 감지 노드](src/yeah_vision/my_safety_pkg/my_safety_pkg/fall_detection_node.py) · [안전모 감지 노드](src/yeah_vision/my_safety_pkg/my_safety_pkg/helmet_detection_node.py)
+- **웹 관제 개발 및 연동** · ROS 2 감지 결과를 React 관제 화면에 표시하고, 낙상 상태와 이벤트 이미지 URL이 전달되는 경로를 점검했습니다. [관제 실행 설정](src/yeah_vision/my_safety_pkg/launch/safety_web_stack.launch.py)
+
 ## 패키지 구조
 
 | 패키지 | 역할 |
@@ -123,6 +129,8 @@ ros2 launch my_safety_pkg speaker_warning.launch.py
 ```
 
 ## 웹 관제
+
+이 저장소의 웹 관제 관련 코드는 ROS 2 launch와 위치 WebSocket 브리지입니다. React 대시보드와 FastAPI 앱 소스는 별도로 준비해야 합니다.
 
 로봇 위치만 필요한 클라이언트는 `ros2 run my_safety_pkg odom_ws_bridge`로 연결할 수 있습니다. 기본 WebSocket 포트는 `8765`이며, `/rko_lio/odometry`를 받아 `frame_id`, `x`, `y`, `z`, `theta`(라디안), `theta_deg`를 포함한 JSON을 보냅니다.
 
