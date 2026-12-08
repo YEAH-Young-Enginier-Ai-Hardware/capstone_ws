@@ -137,14 +137,20 @@ ros2 launch my_safety_pkg speaker_warning.launch.py
 
 전체 관제 구성은 `ros2 launch my_safety_pkg safety_web_stack.launch.py`로 시작합니다. 이 launch는 위치 브리지도 함께 시작하므로 둘 중 하나만 실행하세요. 전체 구성은 별도 FastAPI 앱(`~/safety_web_server/main.py`의 `app`), `uvicorn`, `rosbridge_server`, `web_video_server`, Python `websockets`와 이미지 디렉터리 `~/safety_event_images`를 전제로 합니다. FastAPI 포트는 `8000`, 이벤트 이미지 서버는 `8090`입니다. 다른 PC에서 사진을 열려면 두 감지 노드의 `event_image_base_url`을 해당 PC에서 접근 가능한 이미지 서버 URL로 지정하세요. 기본값은 `http://localhost:8090`입니다.
 
-## 동작 점검과 알려진 제약
+## 동작 점검과 검증 범위
 
-| 증상 | 먼저 확인할 항목 |
+| 점검 항목 | 확인 방법 |
 | --- | --- |
-| 지도가 보이지만 로봇 위치가 갱신되지 않음 | `ros2 topic hz /ouster/points`, `ros2 topic hz /go2/imu`로 입력을 확인합니다. 초기 위치 입력 후 `ros2 topic hz /rko_lio/odometry`와 `ros2 run tf2_ros tf2_echo map base_link`로 위치 추정을 확인합니다. |
-| 이동 중 Nav2의 속도 정보가 갱신되지 않음 | `bt_navigator`의 기본 입력은 `/odom`입니다. 현재 Go2 드라이버는 이 토픽을 최초 한 번 발행하고, RKO-LIO의 연속 출력은 `/rko_lio/odometry`로 전달됩니다. 두 토픽의 발행 주기와 실제 구독자를 비교하세요. |
-| 카메라는 켜졌는데 낙상 이벤트가 없음 | `ros2 topic hz /yolo/detections`와 `ros2 topic echo /fall_detection/status`를 확인합니다. 상태만 나오면 정렬 깊이 영상, 카메라 정보, `/fall_detection/fallen_person_pose`를 차례로 확인하세요. |
-| 낙상 대응에서 이전 위치를 사용하거나 주행에 복귀하지 못함 | 현재 [대응 노드](src/yeah_go2/yeah_bringup/scripts/fall_detection_unified_node.py)는 이벤트 초기화 후 이전 사람 좌표를 보관합니다. 좌표나 TF를 얻지 못한 채 5초가 지나면 목표 발행 없이 재시도가 끝나고 이후 `NORMAL`에도 자동 복귀가 막힐 수 있습니다. 반복 이벤트를 시험할 때 좌표 시각과 주행 상태를 함께 기록하세요. |
-| 모델 또는 경고음을 찾지 못함 | `model_path`가 실제 가중치 파일을 가리키는지, 음원을 추가한 뒤 패키지를 다시 빌드했는지 확인합니다. |
+| 위치 추정 | `ros2 topic hz /ouster/points`와 `ros2 topic hz /go2/imu`로 센서 입력을 확인합니다. RViz에서 초기 위치를 지정한 뒤 `ros2 topic hz /rko_lio/odometry`와 `ros2 run tf2_ros tf2_echo map base_link`로 위치 출력과 좌표계 연결을 확인합니다. |
+| Nav2의 오도메트리 입력 | `ros2 param get /bt_navigator odom_topic`으로 실행 중인 설정을 확인합니다. `/odom`과 `/rko_lio/odometry`의 발행 주기 및 실제 구독자를 비교합니다. |
+| 낙상 상태와 위치 출력 | `ros2 topic hz /yolo/detections`로 검출 결과의 수신 여부를 확인합니다. `/fall_detection/status`와 `/fall_detection/fallen_person_pose`는 각각 확인하며, 위치가 필요하면 정렬 깊이 영상과 카메라 정보도 점검합니다. |
+| 모델과 경고음 | `model_path`가 실제 가중치 파일을 가리키는지 확인합니다. 경고음은 음원 파일을 빌드 전에 넣었는지, 패키지를 다시 빌드했는지 확인합니다. |
 
-**검증 범위:** 공개 파일로 기존 ROS 의존성 환경에서 `yeah_bringup`과 `my_safety_pkg` 빌드를 확인했습니다. 위 두 낙상 상태 문제는 모의 콜백으로 확인했으며, 전체 워크스페이스의 신규 장치 설치, 실기기 주행과 감지 정확도는 별도 검증 대상입니다.
+### 코드에서 확인한 동작
+
+- **오도메트리** · 현재 Nav2 설정에서 `bt_navigator`는 `/odom`을 사용합니다. Go2 드라이버는 오도메트리 메시지 발행을 켠 경우에만 `/odom`을 최초 한 번 발행하며, RKO-LIO는 `/rko_lio/odometry`를 사용합니다. 실제 주행에서의 영향은 실행 환경에서 확인합니다. [Nav2 설정](src/yeah_go2/yeah_bringup/config/nav2_go2.yaml) · [Go2 드라이버](src/yeah_go2/go2_driver/src/go2_driver/go2_driver.cpp)
+- **낙상 의심 상태 해제** · 자동 대응을 켠 상태에서 `DETECTING` 중 `NORMAL`을 받으면, 대응 노드는 저장된 이전 주행 목표가 있을 때 이를 다시 발행합니다. [낙상 대응 노드](src/yeah_go2/yeah_bringup/scripts/fall_detection_unified_node.py)
+- **반복 낙상 이벤트** · 대응 노드는 이벤트 상태를 초기화할 때 마지막으로 받은 사람 좌표를 보관합니다. 새 이벤트 좌표가 도착하기 전에 접근 목표 계산을 시작하면 이전 좌표가 계산에 사용될 수 있습니다. [낙상 대응 노드](src/yeah_go2/yeah_bringup/scripts/fall_detection_unified_node.py)
+- **접근 목표 생성 시간 초과** · 자동 대응 중 좌표나 TF를 확보하지 못해 5초 안에 접근 목표를 생성하지 못하면 재시도를 종료합니다. 이 경로에서는 이후 `NORMAL`을 받아도 이전 주행 목표가 자동으로 다시 발행되지 않습니다. [낙상 대응 노드](src/yeah_go2/yeah_bringup/scripts/fall_detection_unified_node.py)
+
+**검증 범위** · 위 동작은 이 저장소의 코드와 설정을 기준으로 정리했습니다. 낙상 대응은 상태 입력과 시간을 모의한 콜백 시험으로 확인했습니다. 실제 Go2의 주행·복귀 동작, 현장 센서 환경, 감지 정확도는 별도 확인이 필요합니다.
