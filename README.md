@@ -15,6 +15,7 @@ Unitree Go2가 현장 지도를 따라 주행하면서 작업자의 낙상과 �
 
 ### 박기업 · [@prich0707](https://github.com/prich0707)
 
+- **3D 위치 추정 설정 및 시험** · Go2의 위치 추정 설정을 조정하고, 로봇에서 실행해 위치 출력을 점검했습니다.
 - **비전 환경 구성 및 검증** · Jetson에서 RealSense RGB-D 영상과 YOLO를 연동하고, ROS 2 토픽과 RViz에서 사람 검출 및 자세 추정 출력을 확인했습니다.
 - **낙상·안전모 감지 연동** · 낙상 상태와 사람의 3D 위치 출력, 안전모 감지 결과의 관제 전달을 점검했습니다. [낙상 감지 노드](src/yeah_vision/my_safety_pkg/my_safety_pkg/fall_detection_node.py) · [안전모 감지 노드](src/yeah_vision/my_safety_pkg/my_safety_pkg/helmet_detection_node.py)
 - **웹 관제 개발 및 연동** · ROS 2 감지 결과를 React 관제 화면에 표시하고, 낙상 상태와 이벤트 이미지 URL이 전달되는 경로를 점검했습니다. [관제 실행 설정](src/yeah_vision/my_safety_pkg/launch/safety_web_stack.launch.py)
